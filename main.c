@@ -10,7 +10,9 @@ int main(void) {
     int choix;
     srand((unsigned int)time(NULL));
     
-    /*
+    /* 
+    //Prototype de tableau pour demo:
+    
     Compte prototypes[5] = {
         {1, "Facebook", "yassine.dev@gmail.com", "password111", "10/11/2026", "10/11/2026", ""},
         {2, "Spotify", "yassine_music", "Musiq123", "12/11/2026", "15/11/2026", ""},
@@ -25,6 +27,8 @@ int main(void) {
     }
     nb_comptes = 5;
     */
+
+
     char maitre[TAILLE_CHAINE];
     definir_mot_de_passe_maitre(maitre);
     if (!verifier_mot_de_passe_maitre(maitre)) {

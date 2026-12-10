@@ -42,6 +42,6 @@ void charger_donnees(void);
 
 void definir_mot_de_passe_maitre(char maitre[]);
 int verifier_mot_de_passe_maitre(const char maitre[]);
-
+void obtenir_date_actuelle(char date_str[]);
 
 #endif

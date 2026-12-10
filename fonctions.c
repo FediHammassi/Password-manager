@@ -29,8 +29,9 @@ Compte creer_compte(int num) {
     scanf(" %99[^\n]", c.mot_de_passe);
     printf("Date de creation (JJ/MM/AAAA) : ");
     scanf(" %10[^\n]", c.date_creation);
-    printf("Date de modification (JJ/MM/AAAA) : ");
-    scanf(" %10[^\n]", c.date_modification);
+    obtenir_date_actuelle(c.date_creation);
+    strcpy(c.date_modification, c.date_creation);
+
     evaluer_robustesse(c.mot_de_passe, c.niveau_robustesse, 0);
     chiffrer_cesar(c.mot_de_passe, CLE_CESAR);
 
@@ -73,8 +74,7 @@ void modifier_compte(Compte coffre[], int nb_comptes) {
             scanf(" %99[^\n]", coffre[i].identifiant);
             printf("Nouveau mot de passe : ");
             scanf(" %99[^\n]", coffre[i].mot_de_passe);
-            printf("Date actuelle (JJ/MM/AAAA) : ");
-            scanf(" %10[^\n]", coffre[i].date_modification);
+            obtenir_date_actuelle(coffre[i].date_modification);
             evaluer_robustesse(coffre[i].mot_de_passe, coffre[i].niveau_robustesse, 0);
             chiffrer_cesar(coffre[i].mot_de_passe, CLE_CESAR);
             printf("Compte modifie avec succes !\n");
@@ -333,6 +333,11 @@ int evaluer_robustesse(char pwd[], char niveau[], int afficher) {
     return score;
 }
 
+void obtenir_date_actuelle(char date_str[]) {
+    time_t maintenant = time(NULL);
+    struct tm *local = localtime(&maintenant);
+    strftime(date_str, 11, "%d/%m/%Y", local);
+}
 
 void generer_mot_de_passe(Compte coffre[], int *nb_comptes) {
     int len, min, maj, chiff, symb, base_len, ok;
@@ -389,8 +394,7 @@ void generer_mot_de_passe(Compte coffre[], int *nb_comptes) {
         scanf(" %99[^\n]", c.site);
         printf("Identifiant : ");
         scanf(" %99[^\n]", c.identifiant);
-        printf("Date du jour (JJ/MM/AAAA) : ");
-        scanf(" %10[^\n]", c.date_creation);
+        obtenir_date_actuelle(c.date_creation);
         strcpy(c.date_modification, c.date_creation);
         strcpy(c.niveau_robustesse, niveau);
 
