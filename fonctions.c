@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <time.h>
 
 void afficherMenuPrincipal(void) {
     printf("\n=========================================\n");
@@ -27,37 +28,40 @@ Compte creer_compte(int num) {
     scanf(" %99[^\n]", c.identifiant);
     printf("Mot de passe : ");
     scanf(" %99[^\n]", c.mot_de_passe);
-    printf("Date de creation (JJ/MM/AAAA) : ");
-    scanf(" %10[^\n]", c.date_creation);
     obtenir_date_actuelle(c.date_creation);
     strcpy(c.date_modification, c.date_creation);
-
     evaluer_robustesse(c.mot_de_passe, c.niveau_robustesse, 0);
     chiffrer_cesar(c.mot_de_passe, CLE_CESAR);
-
+    c.next=NULL;
     return c;
 }
 
-void ajouter_compte(Compte coffre[], int *nb_comptes) {
-    if (*nb_comptes >= MAX_COMPTES) {
-        printf("Le coffre est plein.\n");
+void ajouter_compte(Compte **head) {
+    Compte *new=malloc(sizeof(Compte));
+    if (new==NULL){
+        printf("Erreur d'allocation de memoire.\n");
         return;
     }
 
-    int curr_num;
-    if (*nb_comptes == 0) {
-        curr_num = 1;
+    if (*head==NULL){
+        *new=creer_compte(1);
+        new->next=NULL;
+        *head=new;
+        
     } else {
-        curr_num = coffre[*nb_comptes - 1].num + 1;
+        Compte *curr=*head;
+        while (curr->next!=NULL){
+            curr=curr->next;
+        }
+        *new=creer_compte(curr->num+1);
+        new->next=NULL;
+        curr->next=new;
     }
-
-    coffre[*nb_comptes] = creer_compte(curr_num);
-    (*nb_comptes)++;
     printf("Compte ajoute avec succes !\n");
 }
 
-void modifier_compte(Compte coffre[], int nb_comptes) {
-    if (nb_comptes == 0) {
+void modifier_compte(Compte *head) {
+    if (head==NULL){
         printf("Pas de compte a modifier.\n");
         return;
     }
@@ -66,26 +70,28 @@ void modifier_compte(Compte coffre[], int nb_comptes) {
     printf("Saisir le numero du compte a modifier : ");
     scanf("%d", &target_num);
 
-    for (int i = 0; i < nb_comptes; i++) {
-        if (target_num == coffre[i].num) {
+    Compte *curr=head;
+    while (curr!=NULL){
+        if (target_num == curr->num) {
             printf("Nouveau Site ou Service : ");
-            scanf(" %99[^\n]", coffre[i].site);
+            scanf(" %99[^\n]", curr->site);
             printf("Nouvel identifiant : ");
-            scanf(" %99[^\n]", coffre[i].identifiant);
+            scanf(" %99[^\n]", curr->identifiant);
             printf("Nouveau mot de passe : ");
-            scanf(" %99[^\n]", coffre[i].mot_de_passe);
-            obtenir_date_actuelle(coffre[i].date_modification);
-            evaluer_robustesse(coffre[i].mot_de_passe, coffre[i].niveau_robustesse, 0);
-            chiffrer_cesar(coffre[i].mot_de_passe, CLE_CESAR);
+            scanf(" %99[^\n]", curr->mot_de_passe);
+            obtenir_date_actuelle(curr->date_modification);
+            evaluer_robustesse(curr->mot_de_passe, curr->niveau_robustesse, 0);
+            chiffrer_cesar(curr->mot_de_passe, CLE_CESAR);
             printf("Compte modifie avec succes !\n");
             return;
         }
+        curr=curr->next;
     }
     printf("Numero inexistant.\n");
 }
 
-void supprimer_compte(Compte coffre[], int *nb_comptes) {
-    if (*nb_comptes == 0) {
+void supprimer_compte(Compte **head) {
+    if (*head==NULL) {
         printf("Il n'y a pas de comptes a supprimer.\n");
         return;
     }
@@ -93,42 +99,48 @@ void supprimer_compte(Compte coffre[], int *nb_comptes) {
     int n;
     printf("Saisir le num du compte a supprimer : ");
     scanf("%d", &n);
-
-    for (int i = 0; i < *nb_comptes; i++) {
-        if (coffre[i].num == n) {
-            for (int j = i; j < *nb_comptes - 1; j++) {
-                coffre[j] = coffre[j + 1];
-            }
-            (*nb_comptes)--;
-            printf("Compte supprime avec succes.\n");
-            return;
-        }
+    Compte *curr=*head;
+    Compte *pre=NULL;
+    while (curr!=NULL &&curr->num!=n) {
+        pre=curr;
+        curr=curr->next;
     }
-    printf("Il n'existe aucun compte avec ce numero.\n");
+    if (curr==NULL){
+        printf("Il n'existe aucun compte avec ce numero.\n");
+        return;
+    }
+    if (pre==NULL){
+        *head= curr->next;
+    } else {
+        pre->next=curr->next;
+    }
+    free(curr);
+    printf("Compte supprime avec succes.\n");
 }
 
-void afficher_comptes(Compte coffre[], int nb_comptes) {
-    if (nb_comptes == 0) {
+void afficher_comptes(Compte *head) {
+    if (head==NULL){
         printf("Aucun compte enregistre dans le coffre.\n");
         return;
     }
-
     printf("\n--- LISTE DES COMPTES ---\n");
     printf("%-4s | %-20s | %-20s | %-12s | %-12s\n",
            "Num", "Site", "Identifiant", "Mot de passe", "Modifie le");
     printf("----------------------------------------------------------------------------\n");
-    for (int i = 0; i < nb_comptes; i++) {
+    Compte *curr=head;
+    while (curr!=NULL){
         printf("%-4d | %-20s | %-20s | %-12s | %-12s\n",
-               coffre[i].num,
-               coffre[i].site,
-               coffre[i].identifiant,
-               "********",
-               coffre[i].date_modification);
+        curr->num,
+        curr->site,
+        curr->identifiant,
+        "********",
+        curr->date_modification);
+        curr=curr->next;
     }
     printf("----------------------------------------------------------------------------\n");
 }
 
-void gerer_compte(Compte coffre[], int *nb_comptes) {
+void gerer_compte(Compte **head) {
     int choice;
     do {
         printf("\n1. Ajouter un nouveau compte\n");
@@ -147,19 +159,19 @@ void gerer_compte(Compte coffre[], int *nb_comptes) {
 
         switch (choice) {
             case 1:
-                ajouter_compte(coffre, nb_comptes);
+                ajouter_compte(head);
                 break;
             case 2:
-                modifier_compte(coffre, *nb_comptes);
+                modifier_compte(*head);
                 break;
             case 3:
-                supprimer_compte(coffre, nb_comptes);
+                supprimer_compte(head);
                 break;
             case 4:
-                afficher_comptes(coffre, *nb_comptes);
+                afficher_comptes(*head);
                 break;
             case 5:
-                afficher_mot_de_passe(coffre,*nb_comptes);
+                afficher_mot_de_passe(*head);
                 break;
             case 0:
                 printf("--- Retour ---\n");
@@ -171,9 +183,9 @@ void gerer_compte(Compte coffre[], int *nb_comptes) {
     } while (choice != 0);
 }
 
-void rechercher_compte(Compte coffre[], int nb_comptes) {
-    if (nb_comptes==0) {
-        printf("Pas de comptes à chercher");
+void rechercher_compte(Compte *head) {
+    if (head==NULL){
+        printf("Pas de comptes à chercher.\n");
         return;
     }
     printf("Veuillez choisir le mode de recherche: \n");
@@ -192,8 +204,9 @@ void rechercher_compte(Compte coffre[], int nb_comptes) {
             while (getchar() != '\n');
             continue;
         }
+        
         switch (choix){
-        case 1:
+        case 1:{
             printf("Saisir l'identifiant a rechercher : ");
             scanf(" %99[^\n]", terme);
             printf("\n--- RESULTATS DE LA RECHERCHE ---\n");
@@ -201,20 +214,23 @@ void rechercher_compte(Compte coffre[], int nb_comptes) {
                    "Num", "Site", "Identifiant", "Mot de passe", "Modifie le");
             printf("----------------------------------------------------------------------------\n");
             rep=0;
-            for (int i=0;i<nb_comptes;i++){
-                if(strstr(coffre[i].identifiant,terme)!=NULL){
+            Compte *curr=head;
+            while (curr!=NULL){
+                if(strstr(curr->identifiant,terme)!=NULL){
                     printf("%-4d | %-20s | %-20s | %-12s | %-12s\n",
-                           coffre[i].num,coffre[i].site,coffre[i].identifiant,
-                           "********", coffre[i].date_modification);
+                           curr->num,curr->site,curr->identifiant,
+                           "********", curr->date_modification);
                     rep++;
                 }
+                curr = curr->next;
             }
             if (rep==0){
                 printf("Aucun compte ne avec cet identifiant\n");
             }
             printf("----------------------------------------------------------------------------\n");
             break;
-        case 2:
+        }
+        case 2:{
             printf("Saisir le site ou service a rechercher : ");
             scanf(" %99[^\n]", terme);
             printf("\n--- RESULTATS DE LA RECHERCHE ---\n");
@@ -222,19 +238,22 @@ void rechercher_compte(Compte coffre[], int nb_comptes) {
                    "Num", "Site", "Identifiant", "Mot de passe", "Modifie le");
             printf("----------------------------------------------------------------------------\n");
             rep=0;
-            for (int i=0;i<nb_comptes;i++){
-                if(strstr(coffre[i].site,terme)!=NULL){
+            Compte *curr=head;
+            while (curr!=NULL){
+                if(strstr(curr->site,terme)!=NULL){
                     printf("%-4d | %-20s | %-20s | %-12s | %-12s\n",
-                           coffre[i].num,coffre[i].site,coffre[i].identifiant,
-                           "********", coffre[i].date_modification);
+                           curr->num,curr->site,curr->identifiant,
+                           "********", curr->date_modification);
                     rep++;
                 }
-            }
+                curr = curr->next;
+            }    
             if (rep==0){
                 printf("Aucun compte ne avec ce site\n");
             }
             printf("----------------------------------------------------------------------------\n");
             break;
+        }
         case 0:
             printf("---Retour au menu principal---\n");
             break;
@@ -339,12 +358,12 @@ void obtenir_date_actuelle(char date_str[]) {
     strftime(date_str, 11, "%d/%m/%Y", local);
 }
 
-void generer_mot_de_passe(Compte coffre[], int *nb_comptes) {
+void generer_mot_de_passe(Compte **head) {
     int len, min, maj, chiff, symb, base_len, ok;
     char pwd[33];
     char base[100]="";
     do{
-        printf("Saisir la longueur du mdp : ");
+        printf("Saisir la longueur du mdp (8 à 32) : ");
         scanf("%d", &len);
     } while (len<8 || len>32);
 
@@ -382,33 +401,41 @@ void generer_mot_de_passe(Compte coffre[], int *nb_comptes) {
     scanf("%d", &save);
 
     if (save==1){
-        if (*nb_comptes >= MAX_COMPTES) {
-            printf("Le coffre est plein\n");
+        Compte *new= malloc(sizeof(Compte));
+        if (new==NULL){
+            printf("Erreur d'allocation de memoire.\n");
             return;
-        }
-        Compte c;
-        if (*nb_comptes==0) c.num=1;
-        else c.num=coffre[*nb_comptes-1].num+1;
+        } 
 
         printf("Site ou service : ");
-        scanf(" %99[^\n]", c.site);
+        scanf(" %99[^\n]", new->site);
         printf("Identifiant : ");
-        scanf(" %99[^\n]", c.identifiant);
-        obtenir_date_actuelle(c.date_creation);
-        strcpy(c.date_modification, c.date_creation);
-        strcpy(c.niveau_robustesse, niveau);
+        scanf(" %99[^\n]", new->identifiant);
+        obtenir_date_actuelle(new->date_creation);
+        strcpy(new->date_modification, new->date_creation);
+        strcpy(new->niveau_robustesse, niveau);
+        
+        strcpy(new->mot_de_passe, pwd);
+        chiffrer_cesar(new->mot_de_passe, CLE_CESAR);
+        new->next=NULL;
 
-        strcpy(c.mot_de_passe, pwd);
-        chiffrer_cesar(c.mot_de_passe, CLE_CESAR);
-
-        coffre[*nb_comptes] = c;
-        (*nb_comptes)++;
+        if (*head==NULL){
+            new->num=1;
+            *head=new;
+        } else {
+            Compte *curr=*head;
+            while (curr->next!=NULL){
+                curr=curr->next;
+            }
+            new->num=curr->num+1;
+            curr->next=new;
+        }
         printf("Compte enregistre avec succes !\n");
     }
 }
 
-void afficher_mot_de_passe(Compte coffre[], int nb_comptes) {
-    if (nb_comptes==0) {
+void afficher_mot_de_passe(Compte *head) {
+    if (head==NULL) {
         printf("Aucun compte enregistre dans le coffre.\n");
         return;
     }
@@ -421,16 +448,18 @@ void afficher_mot_de_passe(Compte coffre[], int nb_comptes) {
         return;
     }
 
-    for (int i = 0; i < nb_comptes; i++) {
-        if (coffre[i].num == target_num) {
+    Compte *curr=head;
+    while(curr!=NULL){
+        if (curr->num==target_num){
             char mdp_clair[TAILLE_CHAINE];
-            strcpy(mdp_clair, coffre[i].mot_de_passe);
+            strcpy(mdp_clair, curr->mot_de_passe);
             dechiffrer_cesar(mdp_clair, CLE_CESAR);
 
-            printf("\nSite : %s | Identifiant : %s\n", coffre[i].site, coffre[i].identifiant);
-            printf("Mot de passe : %s (Robustesse : %s)\n", mdp_clair, coffre[i].niveau_robustesse);
+            printf("\nSite : %s | Identifiant : %s\n", curr->site, curr->identifiant);
+            printf("Mot de passe : %s (Robustesse : %s)\n", mdp_clair, curr->niveau_robustesse);
             return;
         }
+        curr=curr->next;
     }
     printf("Aucun compte trouve avec ce numero.\n");
 }
@@ -470,6 +499,16 @@ int verifier_mot_de_passe_maitre(const char maitre[]) {
 
     printf("Nombre maximal de tentatives atteint. Fermeture du programme.\n");
     return 0;
+}
+
+void vider_coffre(Compte **head){
+    Compte *curr= *head;
+    while (curr !=NULL) {
+        Compte *next =curr->next; 
+        free(curr);                      
+        curr=next; 
+    }
+    *head=NULL;
 }
 
 void chiffrer_xor(void) {}
