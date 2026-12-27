@@ -36,9 +36,11 @@ Password-manager/
 ├── .vscode/
 │   └── tasks.json          # Tâche de compilation gcc (-Wall -Wextra)
 ├── headers/
-│   └── project.h           # Constantes, structure Compte et prototypes
+│   ├── backend.h           # Constantes, structure Compte et prototypes du backend
+│   └── project.h           # Couleurs ANSI et prototypes de l'interface console
 ├── main.c                  # Cycle de vie (verrou, auth, chargement, menu, sauvegarde)
-├── fonctions.c             # CRUD, crypto pédagogique, audit, tri, persistance et bonus
+├── backend.c               # CRUD, crypto pédagogique, audit, tri et persistance (sans affichage)
+├── fonctions.c             # Interface console : saisies, menus et affichage
 ├── dictionnaire.txt        # Liste de mots de passe courants pour l'évaluation
 └── README.md               # Documentation du projet
 ```
@@ -48,6 +50,6 @@ Password-manager/
 ## Compilation et Exécution
 
 ```bash
-gcc -Wall -Wextra main.c fonctions.c -Iheaders -o main.exe
+gcc -Wall -Wextra main.c fonctions.c backend.c -Iheaders -o main.exe
 ./main.exe
 ```

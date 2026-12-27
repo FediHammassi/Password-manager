@@ -12,6 +12,7 @@
                 "-g",
                 "${workspaceFolder}\\main.c",
                 "${workspaceFolder}\\fonctions.c",
+                "${workspaceFolder}\\backend.c",
                 "-I${workspaceFolder}\\headers",
                 "-o",
                 "${workspaceFolder}\\main.exe"

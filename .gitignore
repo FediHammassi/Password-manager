@@ -28,3 +28,4 @@ coffre.txt
 journal.txt
 verrou.txt
 export_comptes.txt
+*.txt.tmp
