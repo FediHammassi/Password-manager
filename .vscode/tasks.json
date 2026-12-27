@@ -42,7 +42,8 @@
                 "-I${workspaceFolder}\\headers",
                 "-o",
                 "${workspaceFolder}\\gui.exe",
-                "-mwindows"
+                "-mwindows",
+                "-lcomctl32"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"

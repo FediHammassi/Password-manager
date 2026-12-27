@@ -56,6 +56,6 @@ gcc -Wall -Wextra main.c fonctions.c backend.c -Iheaders -o main.exe
 ./main.exe
 
 # Version graphique (Windows)
-gcc -Wall -Wextra gui_main.c backend.c -Iheaders -o gui.exe -mwindows
+gcc -Wall -Wextra gui_main.c backend.c -Iheaders -o gui.exe -mwindows -lcomctl32
 ./gui.exe
 ```
