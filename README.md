@@ -37,8 +37,10 @@ Password-manager/
 │   └── tasks.json          # Tâche de compilation gcc (-Wall -Wextra)
 ├── headers/
 │   ├── backend.h           # Constantes, structure Compte et prototypes du backend
+│   ├── gui.h               # Prototypes de l'interface graphique
 │   └── project.h           # Couleurs ANSI et prototypes de l'interface console
-├── gui_main.c              # Interface graphique Win32 (gui.exe)
+├── gui_main.c              # Interface graphique Win32 (gui.exe) : écrans et tableau
+├── gui_dialogues.c         # Fenêtres d'ajout, de modification et de révélation
 ├── main.c                  # Cycle de vie (verrou, auth, chargement, menu, sauvegarde)
 ├── backend.c               # CRUD, crypto pédagogique, audit, tri et persistance (sans affichage)
 ├── fonctions.c             # Interface console : saisies, menus et affichage
@@ -56,6 +58,6 @@ gcc -Wall -Wextra main.c fonctions.c backend.c -Iheaders -o main.exe
 ./main.exe
 
 # Version graphique (Windows)
-gcc -Wall -Wextra gui_main.c backend.c -Iheaders -o gui.exe -mwindows -lcomctl32
+gcc -Wall -Wextra gui_main.c gui_dialogues.c backend.c -Iheaders -o gui.exe -mwindows -lcomctl32
 ./gui.exe
 ```

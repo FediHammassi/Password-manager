@@ -38,6 +38,7 @@
                 "-fdiagnostics-color=always",
                 "-g",
                 "${workspaceFolder}\\gui_main.c",
+                "${workspaceFolder}\\gui_dialogues.c",
                 "${workspaceFolder}\\backend.c",
                 "-I${workspaceFolder}\\headers",
                 "-o",

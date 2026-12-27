@@ -5,7 +5,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "headers/backend.h"
+#include "headers/gui.h"
 
 #define CLASSE_FENETRE L"GestionnaireMotsDePasse"
 #define TITRE_FENETRE L"Gestionnaire de mots de passe"
@@ -22,16 +22,14 @@
 #define ID_CRITERE 106
 #define ID_TRI 107
 #define ID_TABLEAU 108
+#define ID_AJOUTER 109
+#define ID_MODIFIER 110
+#define ID_SUPPRIMER 111
+#define ID_REVELER 112
 #define ID_MINUTEUR 1
 
 #define COLONNE_ROBUSTESSE 5
 #define NB_COLONNES 6
-
-#define ROUGE RGB(192, 32, 32)
-#define JAUNE RGB(166, 110, 0)
-#define CYAN RGB(0, 120, 150)
-#define VERT RGB(24, 128, 56)
-#define GRIS RGB(90, 90, 90)
 
 typedef enum {
     ECRAN_VERROU,
@@ -47,13 +45,15 @@ static int coffre_ouvert = 0;
 static int tentative = 1;
 static Ecran ecran;
 
-static HFONT police, police_titre;
+HFONT police;
+static HFONT police_titre;
 static HWND titre, etiquette1, champ1, etiquette2, champ2, bouton, message;
 static HWND etiquette_recherche, recherche, critere, etiquette_tri, tri, tableau;
+static HWND bouton_ajouter, bouton_modifier, bouton_supprimer, bouton_reveler;
 static COLORREF couleur_message = GRIS;
 
 // Adapte une taille a l'echelle d'affichage de Windows (100 %, 125 %, 150 %...)
-static int px(int taille) {
+int px(int taille) {
     HDC hdc = GetDC(NULL);
     int dpi = GetDeviceCaps(hdc, LOGPIXELSX);
     ReleaseDC(NULL, hdc);
@@ -66,7 +66,7 @@ static void afficher_message(COLORREF couleur, const wchar_t *texte) {
     InvalidateRect(message, NULL, TRUE);
 }
 
-static COLORREF couleur_robustesse(const char *niveau) {
+COLORREF couleur_robustesse(const char *niveau) {
     if (strcmp(niveau, "Tres fort") == 0) return VERT;
     if (strcmp(niveau, "Fort") == 0) return CYAN;
     if (strcmp(niveau, "Moyen") == 0) return JAUNE;
@@ -76,7 +76,7 @@ static COLORREF couleur_robustesse(const char *niveau) {
 // Champs de mot de passe
 
 // Retourne 0 si le texte contient un caractere impossible a saisir dans la console
-static int lire_champ(HWND champ, char *buffer) {
+int lire_champ(HWND champ, char *buffer) {
     wchar_t texte[TAILLE_TAMPON];
     int ok = 1;
     int len = GetWindowTextW(champ, texte, TAILLE_TAMPON);
@@ -95,7 +95,7 @@ static int lire_champ(HWND champ, char *buffer) {
 }
 
 // Ecrase le contenu du champ avant de le vider
-static void vider_champ(HWND champ) {
+void vider_champ(HWND champ) {
     wchar_t blancs[TAILLE_TAMPON];
     int len = GetWindowTextLengthW(champ);
     if (len >= TAILLE_TAMPON) {
@@ -109,14 +109,38 @@ static void vider_champ(HWND champ) {
     SetWindowTextW(champ, L"");
 }
 
-// Tableau du coffre
+// Prepare le texte de robustesse du mot de passe saisi et retourne sa couleur
+COLORREF decrire_robustesse(HWND champ, wchar_t *texte, size_t taille) {
+    char mdp[TAILLE_TAMPON];
+    Evaluation ev;
+
+    if (!lire_champ(champ, mdp)) {
+        swprintf(texte, taille, MESSAGE_ASCII);
+        return ROUGE;
+    }
+    if (mdp[0] == '\0') {
+        texte[0] = L'\0';
+        return GRIS;
+    }
+    analyser_mot_de_passe(mdp, &ev);
+    effacer_memoire(mdp, sizeof(mdp));
+    swprintf(texte, taille, L"Robustesse : %hs (%d/100)", ev.niveau, ev.score);
+    return couleur_robustesse(ev.niveau);
+}
 
 // La console enregistre les textes dans la page de codes OEM de Windows
+void vers_large(const char *texte, wchar_t *large) {
+    large[0] = L'\0';
+    MultiByteToWideChar(CP_OEMCP, 0, texte, -1, large, TAILLE_TAMPON);
+    large[TAILLE_TAMPON - 1] = L'\0';
+}
+
+// Tableau du coffre
+
 static void ecrire_cellule(int ligne, int colonne, const char *texte) {
     wchar_t large[TAILLE_TAMPON];
     LVITEMW element = {0};
-    MultiByteToWideChar(CP_OEMCP, 0, texte, -1, large, TAILLE_TAMPON);
-    large[TAILLE_TAMPON - 1] = L'\0';
+    vers_large(texte, large);
     element.iSubItem = colonne;
     element.pszText = large;
     SendMessageW(tableau, LVM_SETITEMTEXTW, ligne, (LPARAM)&element);
@@ -136,6 +160,39 @@ static void ajouter_ligne(int ligne, const Compte *c) {
     ecrire_cellule(ligne, 3, "********");
     ecrire_cellule(ligne, 4, c->date_modification);
     ecrire_cellule(ligne, COLONNE_ROBUSTESSE, c->niveau_robustesse);
+}
+
+// Retourne 0 si aucun compte n'est selectionne
+static int num_selectionne(void) {
+    LVITEMW element = {0};
+    int ligne = (int)SendMessageW(tableau, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED);
+    if (ligne < 0) {
+        return 0;
+    }
+    element.mask = LVIF_PARAM;
+    element.iItem = ligne;
+    SendMessageW(tableau, LVM_GETITEMW, 0, (LPARAM)&element);
+    return (int)element.lParam;
+}
+
+static void selectionner_compte(int num) {
+    LVFINDINFOW recherche_num = {0};
+    recherche_num.flags = LVFI_PARAM;
+    recherche_num.lParam = num;
+    int ligne = (int)SendMessageW(tableau, LVM_FINDITEMW, (WPARAM)-1, (LPARAM)&recherche_num);
+    if (ligne >= 0) {
+        LVITEMW element = {0};
+        element.stateMask = element.state = LVIS_SELECTED | LVIS_FOCUSED;
+        SendMessageW(tableau, LVM_SETITEMSTATE, ligne, (LPARAM)&element);
+        SendMessageW(tableau, LVM_ENSUREVISIBLE, ligne, FALSE);
+    }
+}
+
+static void actualiser_boutons(void) {
+    BOOL selection = (num_selectionne() != 0);
+    EnableWindow(bouton_modifier, selection);
+    EnableWindow(bouton_supprimer, selection);
+    EnableWindow(bouton_reveler, selection);
 }
 
 // Affiche les comptes qui correspondent a la recherche, dans l'ordre de la liste chainee
@@ -160,6 +217,7 @@ static void remplir_tableau(void) {
     }
     SendMessageW(tableau, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(tableau, NULL, TRUE);
+    actualiser_boutons();
 
     if (terme[0] == '\0') {
         swprintf(texte, 100, L"%d compte(s) dans le coffre.", total);
@@ -218,7 +276,8 @@ static void ajuster_colonnes(int largeur) {
 }
 
 static void afficher_outils_coffre(int visible) {
-    HWND outils[] = {etiquette_recherche, recherche, critere, etiquette_tri, tri, tableau};
+    HWND outils[] = {etiquette_recherche, recherche, critere, etiquette_tri, tri, tableau,
+                     bouton_ajouter, bouton_modifier, bouton_supprimer, bouton_reveler};
     for (size_t i = 0; i < sizeof(outils) / sizeof(outils[0]); i++) {
         ShowWindow(outils[i], visible ? SW_SHOW : SW_HIDE);
     }
@@ -239,9 +298,14 @@ static void placer_coffre(int largeur, int hauteur) {
     MoveWindow(etiquette_tri, x_tri - px(72), y + px(4), px(70), px(24), TRUE);
     MoveWindow(tri, x_tri, y, px(140), px(200), TRUE);
     y += px(42);
-    MoveWindow(tableau, marge, y, l, hauteur - y - px(48), TRUE);
+    MoveWindow(tableau, marge, y, l, hauteur - y - px(92), TRUE);
     ajuster_colonnes(l);
-    MoveWindow(message, marge, hauteur - px(36), l, px(26), TRUE);
+    MoveWindow(message, marge, hauteur - px(84), l, px(26), TRUE);
+    y = hauteur - px(50);
+    MoveWindow(bouton_ajouter, marge, y, px(110), px(34), TRUE);
+    MoveWindow(bouton_modifier, marge + px(120), y, px(110), px(34), TRUE);
+    MoveWindow(bouton_supprimer, marge + px(240), y, px(110), px(34), TRUE);
+    MoveWindow(bouton_reveler, largeur - marge - px(210), y, px(210), px(34), TRUE);
 }
 
 // Ecrans
@@ -408,7 +472,7 @@ static void valider_init(HWND fenetre) {
     char niveau[TAILLE_NIVEAU];
 
     if (!lire_champ(champ1, mdp)) {
-        afficher_message(ROUGE, L"Utilisez uniquement des lettres sans accent, des chiffres et des symboles courants.");
+        afficher_message(ROUGE, MESSAGE_ASCII);
         SetFocus(champ1);
         return;
     }
@@ -461,28 +525,15 @@ static void valider_connexion(HWND fenetre) {
 }
 
 static void afficher_robustesse(void) {
-    char mdp[TAILLE_TAMPON];
     wchar_t texte[100];
-    Evaluation ev;
-
-    if (!lire_champ(champ1, mdp)) {
-        afficher_message(ROUGE, L"Utilisez uniquement des lettres sans accent, des chiffres et des symboles courants.");
-        return;
-    }
-    if (mdp[0] == '\0') {
-        afficher_message(GRIS, L"");
-        return;
-    }
-    analyser_mot_de_passe(mdp, &ev);
-    effacer_memoire(mdp, sizeof(mdp));
-    swprintf(texte, 100, L"Robustesse : %hs (%d/100)", ev.niveau, ev.score);
-    afficher_message(couleur_robustesse(ev.niveau), texte);
+    COLORREF couleur = decrire_robustesse(champ1, texte, 100);
+    afficher_message(couleur, texte);
 }
 
 // Fenetre
 
-static HWND creer_controle(HWND fenetre, const wchar_t *classe, const wchar_t *texte,
-                           DWORD style, int id, HFONT police_controle) {
+HWND creer_controle(HWND fenetre, const wchar_t *classe, const wchar_t *texte,
+                    DWORD style, int id, HFONT police_controle) {
     HWND controle = CreateWindowW(classe, texte, WS_CHILD | style, 0, 0, 0, 0, fenetre,
                                   (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
     SendMessageW(controle, WM_SETFONT, (WPARAM)police_controle, TRUE);
@@ -538,16 +589,71 @@ static void creer_controles_coffre(HWND fenetre) {
                              ID_TABLEAU, police);
     SendMessageW(tableau, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
     creer_colonnes();
+
+    bouton_ajouter = creer_controle(fenetre, L"BUTTON", L"Ajouter", WS_TABSTOP, ID_AJOUTER, police);
+    bouton_modifier = creer_controle(fenetre, L"BUTTON", L"Modifier", WS_TABSTOP, ID_MODIFIER, police);
+    bouton_supprimer = creer_controle(fenetre, L"BUTTON", L"Supprimer", WS_TABSTOP, ID_SUPPRIMER, police);
+    bouton_reveler = creer_controle(fenetre, L"BUTTON", L"Afficher le mot de passe", WS_TABSTOP, ID_REVELER, police);
 }
 
-static void gerer_commande_coffre(int id, int notification) {
+// Les criteres de trier_comptes vont de 1 a 3, dans l'ordre de la liste deroulante
+static void appliquer_tri(void) {
+    int choix = (int)SendMessageW(tri, CB_GETCURSEL, 0, 0);
+    if (choix >= 0) {
+        trier_comptes(head, choix + 1);
+    }
+    remplir_tableau();
+}
+
+static void ajouter_ou_modifier(HWND fenetre, int num) {
+    wchar_t texte[100];
+    int enregistre = dialogue_compte(fenetre, &head, num);
+    if (enregistre == 0) {
+        return;
+    }
+    Compte *c = trouver_compte(head, enregistre);
+    COLORREF couleur = couleur_robustesse(c->niveau_robustesse);
+    swprintf(texte, 100, L"Compte #%d %ls (robustesse : %hs).", c->num,
+             num == 0 ? L"ajouté" : L"modifié", c->niveau_robustesse);
+
+    SetWindowTextW(recherche, L"");
+    appliquer_tri();
+    selectionner_compte(enregistre);
+    afficher_message(couleur, texte);
+}
+
+static void confirmer_suppression(HWND fenetre, const Compte *c) {
+    wchar_t site[TAILLE_TAMPON];
+    wchar_t question[TAILLE_TAMPON + 100];
+    int num = c->num;
+
+    vers_large(c->site, site);
+    swprintf(question, TAILLE_TAMPON + 100, L"Supprimer définitivement le compte #%d (%ls) ?", num, site);
+    if (MessageBoxW(fenetre, question, L"Supprimer un compte",
+                    MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) == IDYES) {
+        supprimer_compte_par_num(&head, num);
+        remplir_tableau();
+        swprintf(question, 100, L"Compte #%d supprimé.", num);
+        afficher_message(GRIS, question);
+    }
+}
+
+static void gerer_commande_coffre(HWND fenetre, int id, int notification) {
+    Compte *c = trouver_compte(head, num_selectionne());
+
     if ((id == ID_RECHERCHE && notification == EN_CHANGE) ||
         (id == ID_CRITERE && notification == CBN_SELCHANGE)) {
         remplir_tableau();
     } else if (id == ID_TRI && notification == CBN_SELCHANGE) {
-        // Les criteres de trier_comptes vont de 1 a 3, dans l'ordre de la liste
-        trier_comptes(head, (int)SendMessageW(tri, CB_GETCURSEL, 0, 0) + 1);
-        remplir_tableau();
+        appliquer_tri();
+    } else if (id == ID_AJOUTER) {
+        ajouter_ou_modifier(fenetre, 0);
+    } else if (id == ID_MODIFIER && c != NULL) {
+        ajouter_ou_modifier(fenetre, c->num);
+    } else if (id == ID_SUPPRIMER && c != NULL) {
+        confirmer_suppression(fenetre, c);
+    } else if (id == ID_REVELER && c != NULL) {
+        dialogue_reveler(fenetre, c);
     }
 }
 
@@ -585,12 +691,15 @@ static LRESULT CALLBACK gerer_message(HWND fenetre, UINT msg, WPARAM wParam, LPA
             } else if (LOWORD(wParam) == ID_CHAMP1 && HIWORD(wParam) == EN_CHANGE && ecran == ECRAN_INIT) {
                 afficher_robustesse();
             } else if (ecran == ECRAN_COFFRE) {
-                gerer_commande_coffre(LOWORD(wParam), HIWORD(wParam));
+                gerer_commande_coffre(fenetre, LOWORD(wParam), HIWORD(wParam));
             }
             return 0;
         case WM_NOTIFY:
             if (((NMHDR *)lParam)->hwndFrom == tableau && ((NMHDR *)lParam)->code == (UINT)NM_CUSTOMDRAW) {
                 return dessiner_tableau((NMLVCUSTOMDRAW *)lParam);
+            }
+            if (((NMHDR *)lParam)->hwndFrom == tableau && ((NMHDR *)lParam)->code == (UINT)LVN_ITEMCHANGED) {
+                actualiser_boutons();
             }
             return DefWindowProcW(fenetre, msg, wParam, lParam);
         case WM_CTLCOLORSTATIC:
@@ -600,7 +709,8 @@ static LRESULT CALLBACK gerer_message(HWND fenetre, UINT msg, WPARAM wParam, LPA
             }
             return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
         case WM_CLOSE:
-            if (fermer_coffre(fenetre)) {
+            // Fenetre desactivee : une fenetre modale est ouverte et utilise encore le coffre
+            if (IsWindowEnabled(fenetre) && fermer_coffre(fenetre)) {
                 DestroyWindow(fenetre);
             }
             return 0;
