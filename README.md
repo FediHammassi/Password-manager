@@ -1,66 +1,53 @@
-# Password Manager — Gestionnaire de Mots de Passe
+# Password Manager — Gestionnaire de Mots de Passe Local
+Mini-projet en langage C réalisé à l'**ENIT** (École Nationale d'Ingénieurs de Tunis), encadré par **M. Anis BEN AISSA** (année universitaire 2026–2027).  
+Application console locale permettant de stocker, chiffrer, générer, évaluer et auditer des identifiants de connexion.
 
-Mini-projet en langage C réalisé dans le cadre du cursus de l'**ENIT** (École Nationale d'Ingénieurs de Tunis).  
-Application console permettant de stocker, générer, évaluer et sécuriser des identifiants de connexion.
+> **Avertissement pédagogique :** les algorithmes de hachage et de chiffrement utilisés sont volontairement simples et destinés à un cadre académique. Ils ne doivent pas être utilisés pour protéger des comptes réels.
 
 ---
 
 ## Fonctionnalités
 
-* **Authentification :** Protection de l'accès au coffre par un mot de passe maître au démarrage (3 tentatives maximum, chiffré en mémoire).
-* **Gestion des comptes (CRUD) :** Ajout, modification, suppression, affichage masqué et consultation déchiffrée des mots de passe.
-* **Générateur de mots de passe :** Génération aléatoire paramétrable (longueur de 8 à 32 caractères, majuscules, minuscules, chiffres et symboles) avec enregistrement direct optionnel.
-* **Évaluation de la robustesse :** Calcul d'un score sur 100 (`Faible`, `Moyen`, `Fort`, `Très fort`) accompagné de conseils personnalisés.
-* **Chiffrement :** Chiffrement et déchiffrement des mots de passe en mémoire via l'algorithme de César.
-* **Recherche multicritère :** Filtrage des comptes par identifiant ou par site/service.
-* **Horodatage automatique :** Attribution automatique des dates de création et de modification au format `JJ/MM/AAAA`.
+### Cœur fonctionnel (V1 & V2)
+* **Authentification par mot de passe maître :** définition lors de la première exécution avec stockage exclusif de l'empreinte (hachage djb2 + FNV-1a salé) dans `master.txt`, 3 tentatives maximum et re-saisie obligatoire avant consultation d'un mot de passe.
+* **Gestion des comptes (CRUD) sur liste chaînée :** ajout (saisie manuelle ou génération directe), modification, suppression, affichage masqué et consultation sécurisée.
+* **Gestion mémoire dynamique sécurisée :** chaînes allouées à leur taille exacte (`strlen + 1`) et effacement mémoire octet par octet avant chaque `free()` ainsi qu'à la fermeture du programme.
+* **Chiffrement XOR + hexadécimal & persistance :** dérivation d'une clé en mémoire uniquement à partir du mot de passe maître, sauvegarde chiffrée en hexadécimal dans `coffre.txt` et conservation des fonctions de César (historique V1).
+* **Générateur de mots de passe :** génération aléatoire de 8 à 32 caractères (majuscules, minuscules, chiffres, symboles) avec garantie de présence des catégories sélectionnées et enregistrement direct optionnel.
+* **Évaluation de la robustesse :** calcul d'un score sur 100 (`Faible`, `Moyen`, `Fort`, `Tres fort`) avec conseils d'amélioration ciblés.
+* **Recherche et tri avancés :** recherche insensible à la casse par identifiant ou site/service ; tri de la liste chaînée par site, par niveau de robustesse ou par ancienneté.
+* **Audit de sécurité :** détection des mots de passe faibles, des doublons (sans affichage en clair), des mots de passe non modifiés depuis plus de 90 jours et synthèse globale.
+* **Journalisation :** traçabilité horodatée de toutes les opérations sensibles dans `journal.txt` (aucun mot de passe en clair).
+
+### Bonus implémentés
+* **Saisie masquée :** affichage d'étoiles `*` avec gestion de `Backspace` et `Entrée` (`_getch()` sous Windows, `termios` sous Linux/macOS).
+* **Verrouillage temporaire persistant :** blocage de 30 secondes après 3 échecs d'authentification (horodatage persisté dans `verrou.txt`).
+* **Changement du mot de passe maître :** vérification de l'ancien mot de passe, mise à jour de `master.txt` et rechiffrement immédiat complet de `coffre.txt`.
+* **Détection par fichier dictionnaire :** lecture insensible à la casse de `dictionnaire.txt` avec repli automatique sur une liste interne si le fichier est absent.
+* **Interface couleur console :** codes ANSI sobres activés automatiquement sous Windows et POSIX.
+* **Export lisible :** génération de `export_comptes.txt` contenant le tableau des comptes sans les mots de passe.
 
 ---
 
-## Structure du Projet
+## Architecture du Projet
 
 ```text
 Password-manager/
+├── .vscode/
+│   └── tasks.json          # Tâche de compilation gcc (-Wall -Wextra)
 ├── headers/
-│   └── project.h       # Définition de la structure Compte et prototypes des fonctions
-├── main.c              # Point d'entrée, authentification et menu principal
-├── fonctions.c         # Implémentation des fonctionnalités et gestion de la liste chaînée
-└── README.md           # Documentation et suivi d'avancement du projet
+│   └── project.h           # Constantes, structure Compte et prototypes
+├── main.c                  # Cycle de vie (verrou, auth, chargement, menu, sauvegarde)
+├── fonctions.c             # CRUD, crypto pédagogique, audit, tri, persistance et bonus
+├── dictionnaire.txt        # Liste de mots de passe courants pour l'évaluation
+└── README.md               # Documentation du projet
 ```
 
 ---
 
 ## Compilation et Exécution
 
-Compiler le projet avec `gcc` depuis la racine du dossier :
-
 ```bash
 gcc -Wall -Wextra main.c fonctions.c -Iheaders -o main.exe
-```
-
-Lancer l'exécutable :
-
-```bash
 ./main.exe
 ```
-
----
-
-## Journal d'Avancement
-
-### Version 1 — Architecture Statique (Tableau)
-* **Séance 1 :** Création de l'interface console et du menu principal.
-* **Séance 2 :** Création des premières fonctions de gestion en mode statique (jusqu'à `afficher_comptes`).
-* **Séance 3 :**
-  * Décomposition modulaire du projet en plusieurs fichiers (`main.c`, `fonctions.c`, `headers/project.h`).
-  * Implémentation de la génération et de l'évaluation de robustesse des mots de passe, du chiffrement de César, ainsi que de la recherche de comptes suivant un critère.
-  * Finalisation de la version statique.
-
-### Version 2 — Architecture Dynamique (Liste Chaînée)
-* **Séance 4 :**
-  * Migration du tableau statique vers une liste chaînée dynamique (`struct Compte *next`).
-  * Allocation et libération dynamique de la mémoire (`malloc` / `free`), avec nettoyage complet à la fermeture (`vider_coffre`).
-  * Ajout de l'authentification par mot de passe maître et de l'horodatage automatique.
-
-### À venir
-* **Séance 5 :** Persistance des données sur fichiers, chiffrement XOR et module d'audit de sécurité.
