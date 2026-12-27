@@ -16,6 +16,11 @@
 #include <unistd.h>
 #endif
 
+static int lire_empreinte_master(char *empreinte);
+static int ecrire_empreinte_master(const char *empreinte);
+static void activer_verrouillage(void);
+static int verifier_empreinte_unique(const char *saisie);
+
 // Partie interface couleur:
 
 void activer_couleurs(void) {
@@ -172,6 +177,9 @@ static void lire_champ_texte(const char *invite, char *buffer, size_t taille) {
     while (1) {
         printf("%s", invite);
         if (!lire_ligne(buffer, taille)) {
+            if (feof(stdin)) {
+                exit(0);
+            }
             continue;
         }
         if (buffer[0] == '\0') {
@@ -495,13 +503,13 @@ void supprimer_compte(Compte **head) {
 }
 
 static void afficher_entete_tableau(void) {
-    printf("%-4s | %-20s | %-20s | %-10s | %-10s | %-10s\n",
+    printf("%-4s | %-20s | %-20s | %-12s | %-10s | %-10s\n",
            "Num", "Site", "Identifiant", "Mot de passe", "Modifie le", "Robustesse");
-    printf("---------------------------------------------------------------------------------------\n");
+    printf("-----------------------------------------------------------------------------------------\n");
 }
 
 static void afficher_ligne_compte(const Compte *c) {
-    printf("%-4d | %-20.20s | %-20.20s | %-10s | %-10s | %s%-10s%s\n",
+    printf("%-4d | %-20.20s | %-20.20s | %-12s | %-10s | %s%-10s%s\n",
            c->num,
            c->site,
            c->identifiant,
@@ -524,7 +532,7 @@ void afficher_comptes(Compte *head) {
         afficher_ligne_compte(curr);
         curr = curr->next;
     }
-    printf("---------------------------------------------------------------------------------------\n");
+    printf("-----------------------------------------------------------------------------------------\n");
 }
 
 void gerer_compte(Compte **head, unsigned char *cle_xor) {
@@ -579,6 +587,23 @@ void gerer_compte(Compte **head, unsigned char *cle_xor) {
     } while (choice != 0);
 }
 
+static int contient_insensible(const char *texte, const char *terme) {
+    size_t tlen = strlen(terme);
+    if (tlen == 0) {
+        return 1;
+    }
+    for (size_t i = 0; texte[i] != '\0'; i++) {
+        size_t j = 0;
+        while (j < tlen && texte[i + j] != '\0' &&
+               tolower((unsigned char)texte[i + j]) == tolower((unsigned char)terme[j])) {
+            j++;
+        }
+        if (j == tlen) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 void rechercher_compte(Compte *head) {
     if (head == NULL) {
@@ -622,7 +647,7 @@ void rechercher_compte(Compte *head) {
                 if (rep == 0) {
                     printf("%sAucun compte trouve avec cet identifiant.%s\n", C_JAUNE, C_RESET);
                 }
-                printf("---------------------------------------------------------------------------------------\n");
+                printf("-------------------------------------------------------------------------------------------\n");
                 break;
             }
             case 2: {
@@ -641,7 +666,7 @@ void rechercher_compte(Compte *head) {
                 if (rep == 0) {
                     printf("%sAucun compte trouve avec ce site.%s\n", C_JAUNE, C_RESET);
                 }
-                printf("---------------------------------------------------------------------------------------\n");
+                printf("-----------------------------------------------------------------------------------------\n");
                 break;
             }
             case 3:
@@ -669,23 +694,6 @@ void rechercher_compte(Compte *head) {
     } while (choix != 0);
 }
 
-
-
-void chiffrer_cesar(char pwd[], int dec) {
-    for (int i = 0; pwd[i]!='\0'; i++) {
-        if (pwd[i]>=33 && pwd[i]<=126) {
-            pwd[i]=33+(pwd[i]-33+dec)%94;
-        }
-    }
-}
-
-void dechiffrer_cesar(char pwd[], int dec) {
-    for (int i = 0; pwd[i]!='\0'; i++) {
-        if (pwd[i] >= 33 && pwd[i] <= 126) {
-            pwd[i] = 33 + (pwd[i] - 33 - (dec % 94) + 94) % 94;
-        }
-    }
-}
 
 static int contient_mot_interdit(const char *pwd) {
     char pwd_min[TAILLE_TAMPON];
@@ -737,22 +745,11 @@ static int contient_mot_interdit(const char *pwd) {
     return trouve;
 }
 
-int evaluer_robustesse(char pwd[], char niveau[], int afficher) {
-    /* Niveau de robustesse: score 0 - 100
-    0-30   faible
-    31-60  moyen
-    61-80  fort
-    81-100 très fort 
-    ---
-    ==Formule==
-    Longueur                         : 40 pts
-    Variété de types                 : 40 pts
-    Pas de répitions et seq generique: 20 pts
-    Existance mots courants          :-50 pts
-    */
-
-    int score = 0, maj = 0, min = 0, chiff = 0, symb = 0, rep = 1, seq = 1;
+int evaluer_robustesse(const char *pwd, char *niveau, int afficher) {
     size_t len = strlen(pwd);
+    int score = 0, maj = 0, min = 0, chiff = 0, symb = 0;
+    int rep = (len >= 8) ? 1 : 0;
+    int seq = (len >= 8) ? 1 : 0;
 
     if (len >= 20) score += 40;
     else if (len >= 16) score += 30;
@@ -1197,6 +1194,11 @@ int verifier_mot_de_passe_maitre(unsigned char *cle_xor) {
     int essais = 3;
 
     printf("%s%s=== AUTHENTIFICATION ===%s\n", C_GRAS, C_CYAN, C_RESET);
+    char test_emp[TAILLE_EMPREINTE + 2];
+    if (!lire_empreinte_master(test_emp)) {
+        printf("%sErreur : %s est vide ou corrompu.%s\n", C_ROUGE, FICHIER_MASTER, C_RESET);
+        return 0;
+    }
     while (essais > 0) {
         printf("Entrez le mot de passe maitre (%d essai(s) restant(s)) : ", essais);
         lire_mot_de_passe_masque(saisie, sizeof(saisie));
@@ -1259,9 +1261,15 @@ void changer_mot_de_passe_maitre(Compte *head, unsigned char *cle_xor) {
         return;
     }
 
+    char ancienne_emp[TAILLE_EMPREINTE + 2];
+    unsigned char ancienne_cle[TAILLE_CLE];
+    lire_empreinte_master(ancienne_emp);
+    memcpy(ancienne_cle, cle_xor, TAILLE_CLE);
+
     evaluer_robustesse(nouveau, niveau, 0);
     hacher_mot_de_passe(nouveau, empreinte);
     if (!ecrire_empreinte_master(empreinte)) {
+        effacer_memoire(ancienne_cle, sizeof(ancienne_cle));
         effacer_memoire(nouveau, sizeof(nouveau));
         effacer_memoire(confirm, sizeof(confirm));
         printf("%sErreur lors de la mise a jour de %s.%s\n", C_ROUGE, FICHIER_MASTER, C_RESET);
@@ -1274,9 +1282,15 @@ void changer_mot_de_passe_maitre(Compte *head, unsigned char *cle_xor) {
     effacer_memoire(confirm, sizeof(confirm));
 
     if (sauvegarder_donnees(head, cle_xor)) {
+        effacer_memoire(ancienne_cle, sizeof(ancienne_cle));
         enregistrer_journal("MOT_DE_PASSE_MAITRE", "Modification et rechiffrement complet du coffre");
         printf("%sMot de passe maitre modifie (Robustesse : %s%s%s) et coffre rechiffre.%s\n",
                C_VERT, couleur_robustesse(niveau), niveau, C_VERT, C_RESET);
+    } else {
+        ecrire_empreinte_master(ancienne_emp);
+        memcpy(cle_xor, ancienne_cle, TAILLE_CLE);
+        effacer_memoire(ancienne_cle, sizeof(ancienne_cle));
+        printf("%sEchec du rechiffrement : ancien mot de passe maitre restaure.%s\n", C_ROUGE, C_RESET);
     }
 }
 

@@ -46,7 +46,7 @@ void afficherMenuPrincipal(void);
 void gerer_compte(Compte **head, unsigned char *cle_xor);
 
 
-Compte creer_compte(int num);
+Compte *creer_compte(int num);
 void ajouter_compte(Compte **head);
 void modifier_compte(Compte *head);
 void supprimer_compte(Compte **head);
@@ -72,8 +72,8 @@ int hex_vers_octets(const char *hex, unsigned char *octets, size_t max_len);
 
 int fichier_master_existe(void);
 int verifier_verrouillage(void);
-void definir_mot_de_passe_maitre(char maitre[]);
-int verifier_mot_de_passe_maitre(const char maitre[]);
+void definir_mot_de_passe_maitre(unsigned char *cle_xor);
+int verifier_mot_de_passe_maitre(unsigned char *cle_xor);
 void changer_mot_de_passe_maitre(Compte *head, unsigned char *cle_xor);
 
 void obtenir_date_actuelle(char date_str[]);
