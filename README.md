@@ -38,6 +38,7 @@ Password-manager/
 ├── headers/
 │   ├── backend.h           # Constantes, structure Compte et prototypes du backend
 │   └── project.h           # Couleurs ANSI et prototypes de l'interface console
+├── gui_main.c              # Interface graphique Win32 (gui.exe)
 ├── main.c                  # Cycle de vie (verrou, auth, chargement, menu, sauvegarde)
 ├── backend.c               # CRUD, crypto pédagogique, audit, tri et persistance (sans affichage)
 ├── fonctions.c             # Interface console : saisies, menus et affichage
@@ -50,6 +51,11 @@ Password-manager/
 ## Compilation et Exécution
 
 ```bash
+# Version console
 gcc -Wall -Wextra main.c fonctions.c backend.c -Iheaders -o main.exe
 ./main.exe
+
+# Version graphique (Windows)
+gcc -Wall -Wextra gui_main.c backend.c -Iheaders -o gui.exe -mwindows
+./gui.exe
 ```

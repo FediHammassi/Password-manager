@@ -27,6 +27,30 @@
                 "kind": "build",
                 "isDefault": true
             }
+        },
+        {
+            "type": "cppbuild",
+            "label": "Compiler la GUI (gui.exe)",
+            "command": "gcc",
+            "args": [
+                "-Wall",
+                "-Wextra",
+                "-fdiagnostics-color=always",
+                "-g",
+                "${workspaceFolder}\\gui_main.c",
+                "${workspaceFolder}\\backend.c",
+                "-I${workspaceFolder}\\headers",
+                "-o",
+                "${workspaceFolder}\\gui.exe",
+                "-mwindows"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": "build"
         }
     ]
 }

@@ -74,6 +74,7 @@ void trier_comptes(Compte *head, int critere);
 
 // Mots de passe
 int generer_mdp_aleatoire_brut(char *pwd, int len, int maj, int min, int chiff, int symb);
+int contient_mot_interdit(const char *pwd);
 void analyser_mot_de_passe(const char *pwd, Evaluation *ev);
 
 // Crypto pedagogique
@@ -91,7 +92,9 @@ int hex_vers_octets(const char *hex, unsigned char *octets, size_t max_len);
 // Authentification et verrouillage
 int fichier_master_existe(void);
 int lire_empreinte_master(char *empreinte);
+int ecrire_empreinte_master(const char *empreinte);
 int verifier_empreinte_unique(const char *saisie);
+void activer_verrouillage(void);
 int verifier_verrouillage_restant(unsigned long *secondes_restantes, int log_tentative);
 int initialiser_mdp_maitre(const char *mdp, unsigned char *cle_xor, char *niveau);
 int tenter_connexion(const char *saisie, unsigned char *cle_xor, int tentative);

@@ -123,7 +123,7 @@ int jours_depuis_date(const char *date_str) {
 }
 
 // Robustesse et generation
-static int contient_mot_interdit(const char *pwd) {
+int contient_mot_interdit(const char *pwd) {
     char pwd_min[TAILLE_TAMPON];
     size_t len = strlen(pwd);
     if (len >= sizeof(pwd_min)) {
@@ -641,7 +641,7 @@ int lire_empreinte_master(char *empreinte) {
     return len == (TAILLE_EMPREINTE - 1);
 }
 
-static int ecrire_empreinte_master(const char *empreinte) {
+int ecrire_empreinte_master(const char *empreinte) {
     FILE *f = fopen(FICHIER_MASTER SUFFIXE_TMP, "w");
     if (f == NULL) {
         return 0;
@@ -671,7 +671,7 @@ int verifier_empreinte_unique(const char *saisie) {
     return ok;
 }
 
-static void activer_verrouillage(void) {
+void activer_verrouillage(void) {
     FILE *f = fopen(FICHIER_VERROU, "w");
     if (f == NULL) {
         return;
