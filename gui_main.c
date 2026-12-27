@@ -26,6 +26,10 @@
 #define ID_MODIFIER 110
 #define ID_SUPPRIMER 111
 #define ID_REVELER 112
+#define ID_AUDIT 113
+#define ID_OUTILS 114
+#define ID_EXPORTER 115
+#define ID_CHANGER_MAITRE 116
 #define ID_MINUTEUR 1
 
 #define COLONNE_ROBUSTESSE 5
@@ -47,6 +51,7 @@ static Ecran ecran;
 
 HFONT police;
 static HFONT police_titre;
+static HMENU menu;
 static HWND titre, etiquette1, champ1, etiquette2, champ2, bouton, message;
 static HWND etiquette_recherche, recherche, critere, etiquette_tri, tri, tableau;
 static HWND bouton_ajouter, bouton_modifier, bouton_supprimer, bouton_reveler;
@@ -356,6 +361,7 @@ static void afficher_ecran(HWND fenetre, Ecran nouvel_ecran) {
     vider_champ(champ2);
     afficher_message(GRIS, L"");
     afficher_outils_coffre(ecran == ECRAN_COFFRE);
+    SetMenu(fenetre, ecran == ECRAN_COFFRE ? menu : NULL);
 
     switch (ecran) {
         case ECRAN_VERROU:
@@ -594,6 +600,12 @@ static void creer_controles_coffre(HWND fenetre) {
     bouton_modifier = creer_controle(fenetre, L"BUTTON", L"Modifier", WS_TABSTOP, ID_MODIFIER, police);
     bouton_supprimer = creer_controle(fenetre, L"BUTTON", L"Supprimer", WS_TABSTOP, ID_SUPPRIMER, police);
     bouton_reveler = creer_controle(fenetre, L"BUTTON", L"Afficher le mot de passe", WS_TABSTOP, ID_REVELER, police);
+
+    menu = CreateMenu();
+    AppendMenuW(menu, MF_STRING, ID_AUDIT, L"Audit de sécurité");
+    AppendMenuW(menu, MF_STRING, ID_OUTILS, L"Générateur et testeur");
+    AppendMenuW(menu, MF_STRING, ID_EXPORTER, L"Exporter");
+    AppendMenuW(menu, MF_STRING, ID_CHANGER_MAITRE, L"Mot de passe maître");
 }
 
 // Les criteres de trier_comptes vont de 1 a 3, dans l'ordre de la liste deroulante
@@ -605,21 +617,40 @@ static void appliquer_tri(void) {
     remplir_tableau();
 }
 
-static void ajouter_ou_modifier(HWND fenetre, int num) {
+static void afficher_compte_enregistre(int num, const wchar_t *action) {
     wchar_t texte[100];
-    int enregistre = dialogue_compte(fenetre, &head, num);
-    if (enregistre == 0) {
+    Compte *c = trouver_compte(head, num);
+    if (c == NULL) {
         return;
     }
-    Compte *c = trouver_compte(head, enregistre);
     COLORREF couleur = couleur_robustesse(c->niveau_robustesse);
-    swprintf(texte, 100, L"Compte #%d %ls (robustesse : %hs).", c->num,
-             num == 0 ? L"ajouté" : L"modifié", c->niveau_robustesse);
+    swprintf(texte, 100, L"Compte #%d %ls (robustesse : %hs).", c->num, action, c->niveau_robustesse);
 
     SetWindowTextW(recherche, L"");
     appliquer_tri();
-    selectionner_compte(enregistre);
+    selectionner_compte(num);
     afficher_message(couleur, texte);
+}
+
+static void lancer_audit(HWND fenetre) {
+    if (head == NULL) {
+        afficher_message(JAUNE, L"Aucun compte dans le coffre à auditer.");
+    } else {
+        dialogue_audit(fenetre, &head);
+    }
+}
+
+static void exporter(void) {
+    wchar_t texte[100];
+    int total = exporter_comptes_fichier(head);
+    if (total > 0) {
+        swprintf(texte, 100, L"%d compte(s) exporté(s) sans mot de passe dans export_comptes.txt.", total);
+        afficher_message(VERT, texte);
+    } else if (total == 0) {
+        afficher_message(JAUNE, L"Aucun compte à exporter.");
+    } else {
+        afficher_message(ROUGE, L"Impossible d'écrire export_comptes.txt.");
+    }
 }
 
 static void confirmer_suppression(HWND fenetre, const Compte *c) {
@@ -647,13 +678,21 @@ static void gerer_commande_coffre(HWND fenetre, int id, int notification) {
     } else if (id == ID_TRI && notification == CBN_SELCHANGE) {
         appliquer_tri();
     } else if (id == ID_AJOUTER) {
-        ajouter_ou_modifier(fenetre, 0);
+        afficher_compte_enregistre(dialogue_compte(fenetre, &head, 0, NULL), L"ajouté");
     } else if (id == ID_MODIFIER && c != NULL) {
-        ajouter_ou_modifier(fenetre, c->num);
+        afficher_compte_enregistre(dialogue_compte(fenetre, &head, c->num, NULL), L"modifié");
     } else if (id == ID_SUPPRIMER && c != NULL) {
         confirmer_suppression(fenetre, c);
     } else if (id == ID_REVELER && c != NULL) {
         dialogue_reveler(fenetre, c);
+    } else if (id == ID_AUDIT) {
+        lancer_audit(fenetre);
+    } else if (id == ID_OUTILS) {
+        afficher_compte_enregistre(dialogue_outils(fenetre, &head), L"ajouté");
+    } else if (id == ID_EXPORTER) {
+        exporter();
+    } else if (id == ID_CHANGER_MAITRE && dialogue_changer_maitre(fenetre, &head, cle_xor)) {
+        afficher_message(VERT, L"Mot de passe maître modifié et coffre rechiffré.");
     }
 }
 
@@ -720,6 +759,8 @@ static LRESULT CALLBACK gerer_message(HWND fenetre, UINT msg, WPARAM wParam, LPA
             }
             return 0;
         case WM_DESTROY:
+            SetMenu(fenetre, NULL);
+            DestroyMenu(menu);
             DeleteObject(police);
             DeleteObject(police_titre);
             PostQuitMessage(0);

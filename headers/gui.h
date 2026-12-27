@@ -26,7 +26,10 @@ COLORREF couleur_robustesse(const char *niveau);
 COLORREF decrire_robustesse(HWND champ, wchar_t *texte, size_t taille);
 
 // Fenetres modales (gui_dialogues.c)
-int dialogue_compte(HWND parent, Compte **head, int num);
+int dialogue_compte(HWND parent, Compte **head, int num, const char *mdp_genere);
 void dialogue_reveler(HWND parent, const Compte *c);
+void dialogue_audit(HWND parent, Compte **head);
+int dialogue_outils(HWND parent, Compte **head);
+int dialogue_changer_maitre(HWND parent, Compte **head, unsigned char *cle_xor);
 
 #endif
