@@ -1,61 +1,80 @@
 #include <stdio.h>
-#include "headers/project.h"
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
-#include <ctype.h>
+
+#include "headers/project.h"
 
 int main(void) {
-    Compte *head= NULL;
-    int choix;
-    srand((unsigned int)time(NULL));
-    
+    Compte *head = NULL;
+    unsigned char cle_xor[TAILLE_CLE];
+    int choix = 0;
 
-    char maitre[TAILLE_CHAINE];
-    definir_mot_de_passe_maitre(maitre);
-    if (!verifier_mot_de_passe_maitre(maitre)) {
+    srand((unsigned int)time(NULL));
+    activer_couleurs();
+
+    if (verifier_verrouillage()) {
         return 0;
     }
+
+    if (!fichier_master_existe()) {
+        definir_mot_de_passe_maitre(cle_xor);
+    } else {
+        if (!verifier_mot_de_passe_maitre(cle_xor)) {
+            effacer_memoire(cle_xor, sizeof(cle_xor));
+            return 0;
+        }
+    }
+
+    if (!charger_donnees(&head, cle_xor)) {
+        printf("%sAvertissement : probleme lors du chargement du coffre.%s\n", C_JAUNE, C_RESET);
+    }
+
     do {
         afficherMenuPrincipal();
         printf("Saisir votre choix : ");
 
-        if (scanf("%d", &choix) != 1) {
-            printf("Saisie invalide.\n");
-            while (getchar() != '\n');
+        if (!lire_entier(&choix)) {
+            printf("%sSaisie invalide.%s\n", C_ROUGE, C_RESET);
+            choix = 0;
             continue;
         }
 
         switch (choix) {
             case 1:
-                printf("\n--- Gerer les comptes ---\n");
-                gerer_compte(&head);
+                gerer_compte(&head, cle_xor);
                 break;
             case 2:
-                printf("\n--- Generer un mot de passe ---\n");
+                printf("\n%s--- Generer un mot de passe ---%s\n", C_CYAN, C_RESET);
                 generer_mot_de_passe(&head);
                 break;
             case 3: {
-            char mdp_test[TAILLE_CHAINE];
-            char niveau[20];
-            printf("\n--- Evaluer la robustesse d'un mot de passe ---\n");
-            printf("Saisir le mot de passe a evaluer : ");
-            scanf(" %99[^\n]", mdp_test);
-            evaluer_robustesse(mdp_test, niveau, 1);
-            break;
+                char mdp_test[TAILLE_TAMPON];
+                char niveau[20];
+                printf("\n%s--- Evaluer la robustesse d'un mot de passe ---%s\n", C_CYAN, C_RESET);
+                printf("Saisir le mot de passe a evaluer : ");
+                lire_mot_de_passe_masque(mdp_test, sizeof(mdp_test));
+                evaluer_robustesse(mdp_test, niveau, 1);
+                effacer_memoire(mdp_test, sizeof(mdp_test));
+                break;
             }
             case 4:
-                printf("\n--- Rechercher un compte ---\n");
                 rechercher_compte(head);
                 break;
             case 5:
-                printf("\n--- Audit de securite ---\n");
+                auditer_coffre(head);
                 break;
             case 6:
-                printf("\n--- Fermeture du gestionnaire de mots de passe ---\n");
+                printf("\n%s--- Sauvegarde et fermeture du gestionnaire ---%s\n", C_CYAN, C_RESET);
+                if (sauvegarder_donnees(head, cle_xor)) {
+                    printf("%sCoffre chiffre et sauvegarde avec succes.%s\n", C_VERT, C_RESET);
+                }
+                enregistrer_journal("FERMETURE", "Sauvegarde et fermeture propre");
                 vider_coffre(&head);
+                effacer_memoire(cle_xor, sizeof(cle_xor));
                 break;
             default:
-                printf("Saisie invalide.\n");
+                printf("%sSaisie invalide.%s\n", C_ROUGE, C_RESET);
                 break;
         }
     } while (choix != 6);

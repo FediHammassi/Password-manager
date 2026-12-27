@@ -6,6 +6,8 @@
             "label": "Compiler le projet C",
             "command": "gcc",
             "args": [
+                "-Wall",
+                "-Wextra",
                 "-fdiagnostics-color=always",
                 "-g",
                 "${workspaceFolder}\\main.c",
