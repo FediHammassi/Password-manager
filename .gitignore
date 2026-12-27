@@ -21,3 +21,10 @@
 # Debug files
 *.dSYM/
 *.pdb
+
+# Fichiers generes a l'execution (donnees locales du coffre)
+master.txt
+coffre.txt
+journal.txt
+verrou.txt
+export_comptes.txt
