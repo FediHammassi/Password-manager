@@ -68,6 +68,9 @@ int main(void) {
                 printf("\n%s--- Sauvegarde et fermeture du gestionnaire ---%s\n", C_CYAN, C_RESET);
                 if (sauvegarder_donnees(head, cle_xor)) {
                     printf("%sCoffre chiffre et sauvegarde avec succes.%s\n", C_VERT, C_RESET);
+                } else {
+                    printf("%sErreur : echec de la sauvegarde. L'ancien %s est conserve.%s\n",
+                           C_ROUGE, FICHIER_COFFRE, C_RESET);
                 }
                 enregistrer_journal("FERMETURE", "Sauvegarde et fermeture propre");
                 vider_coffre(&head);

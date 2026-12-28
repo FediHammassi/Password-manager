@@ -1,2 +1,2 @@
-gcc main.c fonctions.c -Iheaders -o main.exe
+gcc main.c fonctions.c backend.c -Iheaders -o main.exe
 ./main.exe

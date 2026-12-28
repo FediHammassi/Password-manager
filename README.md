@@ -24,6 +24,7 @@ Application console locale permettant de stocker, chiffrer, générer, évaluer 
 * **Verrouillage temporaire persistant :** blocage de 30 secondes après 3 échecs d'authentification (horodatage persisté dans `verrou.txt`).
 * **Changement du mot de passe maître :** vérification de l'ancien mot de passe, mise à jour de `master.txt` et rechiffrement immédiat complet de `coffre.txt`.
 * **Détection par fichier dictionnaire :** lecture insensible à la casse de `dictionnaire.txt` avec repli automatique sur une liste interne si le fichier est absent.
+* **Interface graphique Windows (Win32) :** toutes les fonctions de la console dans `gui.exe`, avec les mêmes fichiers de données.
 * **Interface couleur console :** codes ANSI sobres activés automatiquement sous Windows et POSIX.
 * **Export lisible :** génération de `export_comptes.txt` contenant le tableau des comptes sans les mots de passe.
 
@@ -36,9 +37,14 @@ Password-manager/
 ├── .vscode/
 │   └── tasks.json          # Tâche de compilation gcc (-Wall -Wextra)
 ├── headers/
-│   └── project.h           # Constantes, structure Compte et prototypes
+│   ├── backend.h           # Constantes, structure Compte et prototypes du backend
+│   ├── gui.h               # Prototypes de l'interface graphique
+│   └── project.h           # Couleurs ANSI et prototypes de l'interface console
+├── gui_main.c              # Interface graphique Win32 (gui.exe) : écrans et tableau
+├── gui_dialogues.c         # Fenêtres : compte, révélation, audit, outils, mot de passe maître
 ├── main.c                  # Cycle de vie (verrou, auth, chargement, menu, sauvegarde)
-├── fonctions.c             # CRUD, crypto pédagogique, audit, tri, persistance et bonus
+├── backend.c               # CRUD, crypto pédagogique, audit, tri et persistance (sans affichage)
+├── fonctions.c             # Interface console : saisies, menus et affichage
 ├── dictionnaire.txt        # Liste de mots de passe courants pour l'évaluation
 └── README.md               # Documentation du projet
 ```
@@ -48,6 +54,11 @@ Password-manager/
 ## Compilation et Exécution
 
 ```bash
-gcc -Wall -Wextra main.c fonctions.c -Iheaders -o main.exe
+# Version console
+gcc -Wall -Wextra main.c fonctions.c backend.c -Iheaders -o main.exe
 ./main.exe
+
+# Version graphique (Windows)
+gcc -Wall -Wextra gui_main.c gui_dialogues.c backend.c -Iheaders -o gui.exe -mwindows -lcomctl32
+./gui.exe
 ```

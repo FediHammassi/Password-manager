@@ -12,6 +12,7 @@
                 "-g",
                 "${workspaceFolder}\\main.c",
                 "${workspaceFolder}\\fonctions.c",
+                "${workspaceFolder}\\backend.c",
                 "-I${workspaceFolder}\\headers",
                 "-o",
                 "${workspaceFolder}\\main.exe"
@@ -26,6 +27,32 @@
                 "kind": "build",
                 "isDefault": true
             }
+        },
+        {
+            "type": "cppbuild",
+            "label": "Compiler la GUI (gui.exe)",
+            "command": "gcc",
+            "args": [
+                "-Wall",
+                "-Wextra",
+                "-fdiagnostics-color=always",
+                "-g",
+                "${workspaceFolder}\\gui_main.c",
+                "${workspaceFolder}\\gui_dialogues.c",
+                "${workspaceFolder}\\backend.c",
+                "-I${workspaceFolder}\\headers",
+                "-o",
+                "${workspaceFolder}\\gui.exe",
+                "-mwindows",
+                "-lcomctl32"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": "build"
         }
     ]
 }
